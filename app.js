@@ -10,7 +10,7 @@ import { parseRefs, refLabel, passageHTML, saveWholeBible, BIBLE_CREDIT, lexEntr
 const EDITION = (()=>{ let q=null; try{ q=new URLSearchParams(location.search).get("edition"); if(q==="v1"||q==="full") localStorage.setItem("akouo.edition",q); else q=localStorage.getItem("akouo.edition"); }catch(e){} return q||(NATIVE?"v1":"full"); })();
 const V1 = EDITION==="v1";
 
-const VERSION = "3.38.0";
+const VERSION = "3.39.0";
 let welcomeStep=0, settingsLoaded=false; // first-run welcome
 // A phone that has never downloaded this journal starts with an empty copy. Until the server has answered once,
 // an empty answer from that copy means "not downloaded yet", not "new journal" (no welcome, no saving settings).
@@ -82,6 +82,9 @@ const TESTS = [
   {k:"trajectory",n:7,group:"time",name:"Lifestyle and doctrinal trajectory",t:"Where is it heading: toward holiness and sound teaching, or slowly away?",s:"Watch the direction of life and doctrine, not just the moment.",r:"1 Tim 4:16; Heb 13:7-9"}
 ];
 const LEGACY_TEST = {confession:"christ",selfcontrol:"tone",body:"counsel"};
+const WHO=[["me","Me"],["someone","Someone else"],["church","The church"]];
+const BEFORE=[["edify","It builds up, encourages or comforts."],["asked","I will ask first, and offer to share it privately."],["came","I will share what came, not my meaning: \"I sensed... Does this mean anything to you?\""],["weigh","I will let them and others weigh it."],["leader","If it gives direction (marriage, a move, a job) or brings correction, I have taken it to my pastor or an elder first."]];
+const TURNED=["Still waiting","Came to pass","Partly: what came was right, my meaning was off","Did not come to pass","Unclear"];
 const STAKES = [["everyday","Everyday"],["significant","Significant"],["life","Life-shaping"]];
 const VERSIONS = ["NIV","NKJV","ESV","NLT","KJV","NASB","CSB"];
 const chapters = (book,n) => Array.from({length:n},(_,i)=>book+" "+(i+1));
@@ -102,7 +105,11 @@ const PRAYER_CATS = ["Family","Church","Friends","Ministry","Personal","Healing"
 const FREQS = [["daily","Every day"],["sun","Sundays"],["mon","Mondays"],["tue","Tuesdays"],["wed","Wednesdays"],["thu","Thursdays"],["fri","Fridays"],["sat","Saturdays"],["led","As I'm led"]];
 const DOW = ["sun","mon","tue","wed","thu","fri","sat"];
 const LIST_TYPES = ["journal","smorp","weigh"];
-const ROLE = {R:"Me",G:"Listening"};
+const ROLE = {R:"Me",G:"Listening",S:"Set aside"};
+// A Set aside line holds a thought you recognise as your own (a to-do, a worry, an opinion). Writing it down clears the
+// way to keep listening. It is never weighed, shared, or counted in Keeps coming up; it can be made a step.
+const LINE = {R:{cls:"",ph:"Ask or respond to the Lord",aria:"My words",say:"me"},G:{cls:" g",ph:"Write what you sense, then weigh it",aria:"What I sensed",say:"what I sensed"},
+  S:{cls:" s",ph:"A thought of your own to set aside: a to-do, a worry, an opinion",aria:"A thought I set aside",say:"a thought I set aside"}};
 const DEFAULT_SETTINGS = {version:"NIV",questions:DEFAULT_QS.slice(),plan:"voice",readings:{},hiddenThemes:[],journey:null,journeysDone:[],guideCollapsed:false,readMode:"",ownBook:""};
 
 /* ================= helpers ================= */
@@ -319,9 +326,12 @@ function isBlank(e){
   return true;
 }
 function testVal(e,k){ const t=e.tests||{}, old=LEGACY_TEST[k]?t[LEGACY_TEST[k]]:null; return Object.assign({},old||{},t[k]||{}); }
+// A word for someone else or for the church is weighed at least as Significant: others must weigh it too (1 Cor 14:29).
+const forOthers=e=>e.forWho==="someone"||e.forWho==="church";
+const stakesOf=e=>{ const s=e.stakes||"everyday"; return s==="everyday"&&forOthers(e)?"significant":s; };
 function verdict(e){
   const g=k=>testVal(e,k).v||"";
-  const stakes=e.stakes||"everyday";
+  const stakes=stakesOf(e);
   const NOW=["confession","scripture","selfcontrol","edification","body"];
   const answered=TESTS.filter(x=>g(x.k)).length, nowPass=NOW.filter(k=>g(k)==="pass").length;
   if(g("confession")==="fail"||g("scripture")==="fail") return {v:"stop",short:"Set aside",label:"Set this aside.",text:"A word that does not honour Jesus Christ, or that pulls against what God has already said, is not from Him. That holds even if a sign comes with it or it seems to come true (Deut 13:1-3)."};
@@ -609,13 +619,16 @@ function area(label,path,e,o={}){ return `<label class="fld">${label?`<span>${la
 function select(label,path,e,opts){ const v=getPath(e,path)||""; return `<label class="fld"><span>${label}</span><select id="${fid(path)}" data-f="${path}"><option value="">Choose</option>${opts.map(o=>`<option${o===v?" selected":""}>${esc(o)}</option>`).join("")}</select></label>`; }
 function threadHTML(e){
   const t=e.thread||[];
-  return `<div class="thread">${t.length?t.map((l,i)=>`<div class="line${l.r==="G"?" g":""}">
-      <button class="role" data-act="role" data-i="${i}" aria-label="Line ${i+1}, ${l.r==="G"?"what I sensed":"me"}. Tap to switch.">${ROLE[l.r]||l.r}</button>
-      <textarea id="f-thread-${i}" data-f="thread.${i}.t" rows="1" placeholder="${l.r==="G"?"Write what you sense, then weigh it":"Ask or respond to the Lord"}" aria-label="${l.r==="G"?"What I sensed":"My words"}">${esc(l.t)}</textarea>
-      <button class="x" data-act="delline" data-i="${i}" aria-label="Remove line ${i+1}">×</button></div>`).join(""):`<div class="legend" style="padding:12px 14px">Begin with a question. Then be quiet, listen, and write what comes.</div>`}</div>
-    <div class="btns"><button class="btn sm" data-act="addline" data-r="R">+ Me</button><button class="btn sm" data-act="addline" data-r="G">+ Listening</button><button class="btn sm ghost" data-act="qs">Starter questions</button></div>
+  const set=t.filter(l=>l.r==="S"&&filled(l.t)), asked=t.some(l=>l.r==="R"&&filled(l.t)), heard=t.some(l=>l.r==="G"&&filled(l.t));
+  return `<div class="thread">${t.length?t.map((l,i)=>{ const L=LINE[l.r]||LINE.R; return `<div class="line${L.cls}">
+      <button class="role" data-act="role" data-i="${i}" aria-label="Line ${i+1}, ${L.say}. Tap to switch.">${ROLE[l.r]||l.r}</button>
+      <textarea id="f-thread-${i}" data-f="thread.${i}.t" rows="1" placeholder="${L.ph}" aria-label="${L.aria}">${esc(l.t)}</textarea>
+      <button class="x" data-act="delline" data-i="${i}" aria-label="Remove line ${i+1}">×</button></div>`; }).join(""):`<div class="legend" style="padding:12px 14px">Begin with a question. Then be quiet, listen, and write what comes.</div>`}</div>
+    <div class="btns"><button class="btn sm" data-act="addline" data-r="R">+ Me</button><button class="btn sm" data-act="addline" data-r="G">+ Listening</button><button class="btn sm" data-act="addline" data-r="S">+ Set aside</button><button class="btn sm ghost" data-act="qs">Starter questions</button></div>
+    ${set.length?`<div class="setaside"><b>Set aside</b><span class="legend">Thoughts of your own, written down so you could keep listening. Make one a step, or leave it with Him.</span>${set.map(l=>`<div class="sa-row"><span>${esc(l.t)}</span><button class="btn sm ghost" data-act="gstep" data-t="${esc(l.t)}">Make it a step</button></div>`).join("")}</div>`:""}
+    ${e.type==="journal"&&asked&&!heard?`<p class="legend quietnote">No word today? That isn't failure. You came to Him, and that is faithfulness. The wind blows where it wishes. <span class="ref">John 3:8</span></p>`:""}
     <div class="qsheet" id="qsheet" hidden>${settings.questions.map((q,i)=>`<button data-act="useq" data-i="${i}">${esc(q)}</button>`).join("")}<a class="small" href="#settings">Edit these questions</a></div>
-    <p class="legend" style="margin:0"><b>Me</b> is you asking or responding. <b class="g">Listening</b> is what you sensed, kept for weighing. "Speak, for your servant hears." 1 Sam 3:10</p>`;
+    <p class="legend" style="margin:0"><b>Me</b> is you asking or responding. <b class="g">Listening</b> is what you sensed, kept for weighing. <b>Set aside</b> holds a thought of your own, so you can keep listening. "Speak, for your servant hears." 1 Sam 3:10</p>`;
 }
 const delBtn=`<button class="btn ghost danger" data-act="del">Delete entry</button>`;
 function actionsHTML(e){
@@ -736,8 +749,17 @@ function weighHTML(e){
     <div><p class="eyebrow">WEIGH A WORD · ${esc(fmtDate(e.date).toUpperCase())}</p><h2 class="date-line">${esc(e.question||"A matter to weigh")}</h2></div>
     <div class="card">
       ${input("What am I asking the Lord?","question",e,{ph:"Write the question plainly"})}
-      ${area("What I sensed","what",e,{rows:2})}
+      ${area("What came, as it came","what",e,{rows:2,ph:"Write only what you received, before you explain it."})}
+      ${area("What I think it means","meaning",e,{rows:2,ph:"Your interpretation. This is where our own thoughts most easily slip in."})}
+      <p class="legend" style="margin:-4px 0 0">We know in part and prophesy in part. Even a true word can come mixed with our own reading of it. <span class="ref">1 Cor 13:9</span></p>
+      <div class="fld"><span>Who is it for?</span><div class="seg" role="group" aria-label="Who is it for">${WHO.map(([k,l])=>`<button data-act="forwho" data-k="${k}" aria-pressed="${(e.forWho||"me")===k}">${l}</button>`).join("")}</div></div>
       <div class="fld"><span>How weighty is this decision?</span><div class="seg" role="group" aria-label="Stakes">${STAKES.map(([k,l])=>`<button data-act="stake" data-k="${k}" data-v="stake" aria-pressed="${stakes===k}">${l}</button>`).join("")}</div></div>
+      <p class="legend" id="othersnote" style="margin:-4px 0 0"${forOthers(e)?"":" hidden"}>A word for someone else is weighed at least as Significant, so others weigh it with you. <span class="ref">1 Cor 14:29</span></p>
+    </div>
+    <div class="card" id="beforeshare"${forOthers(e)?"":" hidden"}>
+      <h3 class="sec">BEFORE YOU SHARE</h3>
+      <p class="legend" style="margin:-4px 0 0">"The one who prophesies speaks to people for their strengthening, encouraging and comfort." <span class="ref">1 Cor 14:3</span></p>
+      ${BEFORE.map(([k,t])=>`<label class="check"><input type="checkbox" id="f-before-${k}" data-f="before.${k}"${(e.before||{})[k]?" checked":""}><span>${t}</span></label>`).join("")}
     </div>
     <div class="card">
       <h3 class="sec">TESTS YOU RUN ON THE WORD</h3><p class="legend" style="margin:-4px 0 0">Both must be a clear yes. If either fails, nothing else matters.</p>
@@ -750,7 +772,9 @@ function weighHTML(e){
     <div class="card flat">
       <details class="more"${o.acted&&o.acted!=="Not yet"?" open":""}><summary>Outcome</summary><div class="inside">
         <div class="row2">${select("Did I act on it?","outcome.acted",e,["Not yet","Yes","Chose not to"])}${input("Date acted","outcome.date",e,{type:"date"})}</div>
-        ${area("What happened","outcome.result",e)}${area("Fruit and lessons about hearing Him","outcome.lesson",e)}<label class="check"><input type="checkbox" id="f-outcome-stone" data-f="outcome.stone"${o.stone?" checked":""}><span>This word was fulfilled. Raise a stone of remembrance. <span class="ref">1 Sam 7:12</span></span></label></div></details>
+        ${select("How did it turn out?","outcome.turned",e,TURNED)}
+        ${area("What happened","outcome.result",e)}<div id="receivedfld"${forOthers(e)?"":" hidden"}>${area("How they received it","outcome.received",e,{ph:"What they said, and whether it meant anything to them"})}</div>
+        ${area("Fruit and lessons about hearing Him","outcome.lesson",e,{ph:"If it was partly right: what did you add to what came?"})}<label class="check"><input type="checkbox" id="f-outcome-stone" data-f="outcome.stone"${o.stone?" checked":""}><span>This word was fulfilled. Raise a stone of remembrance. <span class="ref">1 Sam 7:12</span></span></label></div></details>
       <details class="more"><summary>How and when it came</summary><div class="inside">
         <div class="row2">${select("How it came","how",e,HOW)}${select("Area of life","area",e,AREAS)}</div>
         ${input("Details","howNote",e)}${input("Timing sensed","when",e,{ph:"Now, later, a season, unclear"})}${input("Date","date",e,{type:"date"})}</div></details>
@@ -920,12 +944,12 @@ function plansHTML(){
 /* ---------- share with a partner ---------- */
 function shareText(e){
   const L=[];
-  if(e.type==="journal"){ L.push("Listening prayer · "+fmtDate(e.date)); if(e.standout) L.push("What stood out: "+e.standout); (e.thread||[]).filter(l=>l.t&&l.t.trim()).forEach(l=>L.push((l.r==="G"?"I sensed: ":"I asked: ")+l.t.trim())); if(e.scripture) L.push("Scripture: "+e.scripture); (e.actions||[]).filter(a=>a.t).forEach(a=>L.push("My step: "+a.t)); }
+  if(e.type==="journal"){ L.push("Listening prayer · "+fmtDate(e.date)); if(e.standout) L.push("What stood out: "+e.standout); (e.thread||[]).filter(l=>l.r!=="S"&&l.t&&l.t.trim()).forEach(l=>L.push((l.r==="G"?"I sensed: ":"I asked: ")+l.t.trim())); if(e.scripture) L.push("Scripture: "+e.scripture); (e.actions||[]).filter(a=>a.t).forEach(a=>L.push("My step: "+a.t)); }
   else if(e.type==="smorp"){ L.push("RHEMA · "+(e.passage||"")+" · "+fmtDate(e.date)); if(e.standout) L.push("Read: "+e.standout); if(e.message) L.push("Hear: "+e.message); if(e.obedience) L.push("Move: "+e.obedience); if(e.prayer) L.push("Abide: "+e.prayer); }
   else if(e.type==="stone"){ L.push("A stone of remembrance · "+fmtDate(e.date)); if(filled(e.title)) L.push("What God did: "+e.title.trim()); if(filled(e.detail)) L.push(e.detail.trim()); if(filled(e.scripture)) L.push("Scripture: "+e.scripture.trim()); L.push("","\u201CThus far the LORD has helped us.\u201D 1 Samuel 7:12"); }
   else if(e.type==="prayer"&&e.status==="answered"){ L.push("Answered prayer · "+fmtDate(e.answeredAt||e.date)); if(filled(e.title)) L.push("I was praying: "+e.title.trim()); if(filled(e.answer)) L.push("How He answered: "+e.answer.trim()); if(e.prayedCount) L.push(`Prayed ${e.prayedCount} ${e.prayedCount===1?"time":"times"} before the answer.`); if(filled(e.promise)) L.push("Scripture I prayed: "+e.promise.trim()); L.push("","\u201CThus far the LORD has helped us.\u201D 1 Samuel 7:12"); }
-  else if(e.type==="weigh"&&e.outcome&&e.outcome.stone&&filled(e.outcome.result)){ L.push("A word fulfilled · "+fmtDate(e.outcome.date||e.date)); if(filled(e.question)) L.push("I was asking: "+e.question.trim()); if(filled(e.what)) L.push("What I sensed: "+e.what.trim()); L.push("What happened: "+e.outcome.result.trim()); if(filled(e.outcome.lesson)) L.push("What it taught me about hearing Him: "+e.outcome.lesson.trim()); }
-  else if(e.type==="weigh"){ L.push("Weighing a word · "+fmtDate(e.date)); if(e.question) L.push("Question: "+e.question); if(e.what) L.push("What I sensed: "+e.what); const passed=TESTS.filter(x=>testVal(e,x.k).v==="pass").map(x=>x.name); if(passed.length) L.push("Tests passed so far: "+passed.join(", ")); L.push("Where it stands: "+verdict(e).label); L.push("Would you weigh this with me?"); }
+  else if(e.type==="weigh"&&e.outcome&&e.outcome.stone&&filled(e.outcome.result)){ L.push("A word fulfilled · "+fmtDate(e.outcome.date||e.date)); if(filled(e.question)) L.push("I was asking: "+e.question.trim()); if(filled(e.what)) L.push("What came: "+e.what.trim()); if(filled(e.meaning)) L.push("What I thought it meant: "+e.meaning.trim()); L.push("What happened: "+e.outcome.result.trim()); if(filled(e.outcome.lesson)) L.push("What it taught me about hearing Him: "+e.outcome.lesson.trim()); }
+  else if(e.type==="weigh"){ L.push("Weighing a word · "+fmtDate(e.date)); if(e.question) L.push("Question: "+e.question); if(e.what) L.push("What came: "+e.what); if(e.meaning) L.push("What I think it means: "+e.meaning); const passed=TESTS.filter(x=>testVal(e,x.k).v==="pass").map(x=>x.name); if(passed.length) L.push("Tests passed so far: "+passed.join(", ")); L.push("Where it stands: "+verdict(e).label); L.push("Would you weigh this with me?"); }
   else if(e.type==="selah"&&e.kind==="week"){ L.push("My weekly reset · week of "+shortDate(e.week)); if(filled(e.thanks)) L.push("Where I saw His hand: "+e.thanks); if(filled(e.know)) L.push("What I sense He wants me to know: "+e.know); if(filled(e.do)) L.push("What I sense He wants me to do: "+e.do); if(filled(e.step)) L.push("My step this week: "+e.step); }
   else if(e.type==="selah"){ L.push("My monthly reset · "+monthName(e.month)); if(filled(e.q1)) L.push("What God has been saying: "+e.q1); if(filled(e.know)) L.push("What I sense He wants me to know in this next season: "+e.know); if(filled(e.do)) L.push("What I sense He wants me to do: "+e.do); if(filled(e.q3)) L.push("What I'm carrying forward: "+e.q3); if(filled(e.verse)) L.push("A verse to carry: "+e.verse); }
   L.push("","Shared from Akouō"); return L.join("\n");
@@ -940,7 +964,7 @@ function shareHTML(e,label){
 /* ---------- export for sermon prep ---------- */
 function prepBlock(e,incConf){
   const L=[], line=(k,v)=>{ if(!v||!String(v).trim()) return; const parts=String(v).split(/\n+/).map(x=>x.trim().replace(/^[-*\u2022]\s*/,"")).filter(Boolean); if(parts.length<2) L.push(`- ${k}: ${parts[0]||""}`); else { L.push(`- ${k}:`); parts.forEach(x=>L.push(`  - ${x}`)); } };
-  const thread=t=>{ const ls=(t||[]).filter(l=>l.t&&l.t.trim()); if(ls.length){ L.push("- Listening conversation:"); ls.forEach(l=>L.push(`  - ${l.r==="G"?"Listening (sensed)":"Me"}: ${l.t.trim()}`)); } };
+  const thread=t=>{ const ls=(t||[]).filter(l=>l.r!=="S"&&l.t&&l.t.trim()); if(ls.length){ L.push("- Listening conversation:"); ls.forEach(l=>L.push(`  - ${l.r==="G"?"Listening (sensed)":"Me"}: ${l.t.trim()}`)); } };
   if(e.type==="journal"){
     L.push(`## Listening prayer · ${fmtDate(e.date)}${e.title?" · "+e.title:""}`);
     line("Stillness and thanks",e.praise); line("What stood out",e.standout); thread(e.thread); line("Scripture that came to mind",e.scripture); line("Notes",e.notes);
@@ -953,11 +977,11 @@ function prepBlock(e,incConf){
     line("Move (my step)",e.obedience); line("Abide (prayer)",e.prayer); line("Memory verse",e.memory); thread(e.thread);
   } else if(e.type==="weigh"){
     L.push(`## Weighing a word · ${fmtDate(e.date)}`);
-    line("Question",e.question); line("What I sensed",e.what); line("How it came",[e.how,e.howNote].filter(Boolean).join(": ")); line("Timing",e.when);
+    line("Question",e.question); line("What came",e.what); line("What I think it means",e.meaning); line("Who it is for",e.forWho&&e.forWho!=="me"?(WHO.find(w=>w[0]===e.forWho)||[])[1]:""); line("How it came",[e.how,e.howNote].filter(Boolean).join(": ")); line("Timing",e.when);
     const res=TESTS.map(x=>{ const v=testVal(e,x.k); return v.v?`${x.name} ${({pass:"yes",unclear:"unclear",fail:"no"})[v.v]}${v.n?" ("+v.n+")":""}`:""; }).filter(Boolean);
     if(res.length) line("Tests",res.join("; "));
     line("Where it stands",verdict(e).label);
-    const o=e.outcome||{}; if(o.acted&&o.acted!=="Not yet") line("Outcome",[o.acted,o.date,o.result].filter(Boolean).join(", ")); line("Lessons",o.lesson);
+    const o=e.outcome||{}; if(o.acted&&o.acted!=="Not yet") line("Outcome",[o.acted,o.date,o.result].filter(Boolean).join(", ")); line("How it turned out",o.turned); line("How they received it",o.received); line("Lessons",o.lesson);
   }
   return L.join("\n");
 }
@@ -1481,7 +1505,7 @@ document.addEventListener("click",async ev=>{
       break;
     case "addline": if(!e) break; e.thread=e.thread||[]; e.thread.push({r:b.dataset.r,t:""}); touch(e); renderMain(); focusLast(); break;
     case "delline": if(!e) break; e.thread.splice(+b.dataset.i,1); touch(e); renderMain(); break;
-    case "role": if(!e) break; { const l=e.thread[+b.dataset.i]; l.r=l.r==="G"?"R":"G"; touch(e); renderMain(); } break;
+    case "role": if(!e) break; { const l=e.thread[+b.dataset.i]; l.r=({R:"G",G:"S",S:"R"})[l.r]||"R"; touch(e); renderMain(); } break;
     case "qs": { const s=$("#qsheet"); s.hidden=!s.hidden; break; }
     case "useq": if(!e) break; { const q=settings.questions[+b.dataset.i]; e.thread=e.thread||[]; const last=e.thread[e.thread.length-1]; if(last&&last.r==="R"&&!last.t) last.t=q; else e.thread.push({r:"R",t:q}); e.thread.push({r:"G",t:""}); touch(e); renderMain(); focusLast(); } break;
     case "toweigh": if(!e) break; {
@@ -1506,6 +1530,8 @@ document.addEventListener("click",async ev=>{
       flush(e.id); newEntry("weigh",{what:e.message||"",how:"While reading Scripture",howNote:"From RHEMA"+(e.passage?" in "+e.passage:"")+" on "+fmtDate(e.date),tests:e.passage?{scripture:{v:"",n:e.passage}}:{}});
       toast("New matter to weigh"); } break;
     case "rshare": { const d=$(".share-box"); if(d){ d.open=true; d.scrollIntoView({behavior:"smooth",block:"start"}); } break; }
+    case "forwho": if(!e) break; { e.forWho=b.dataset.k; touch(e); $$("[data-act=forwho]").forEach(x=>x.setAttribute("aria-pressed",x.dataset.k===e.forWho));
+      for(const id of ["beforeshare","othersnote","receivedfld"]){ const el=$("#"+id); if(el) el.hidden=!forOthers(e); } repaintVerdict(e); } break;
     case "stake": if(!e) break; e.stakes=b.dataset.k; touch(e); $$("[data-act=stake]").forEach(x=>x.setAttribute("aria-pressed",x.dataset.k===e.stakes)); repaintVerdict(e); break;
     case "tinfo": { const d=$("#td-"+b.dataset.k); d.hidden=!d.hidden; b.setAttribute("aria-expanded",!d.hidden); break; }
     case "deltask": { const id=b.dataset.id; removeEntry(id); renderMain(); toast("Step removed"); break; }
@@ -1513,7 +1539,7 @@ document.addEventListener("click",async ev=>{
     case "delact": if(!e) break; e.actions.splice(+b.dataset.i,1); touch(e); renderMain(); break;
     case "fromg": { if(!e) break; const g=$("#gsheet"); if(!g.hidden){ g.hidden=true; break; }
       const gs=(e.thread||[]).filter(l=>l.r==="G"&&l.t&&l.t.trim());
-      if(!gs.length){ toast("Write what you sensed in a G line first."); break; }
+      if(!gs.length){ toast("Write what you sensed in a Listening line first."); break; }
       g.innerHTML=`<p class="legend" style="margin:0 6px">Tap a line to make it a step:</p>`+gs.map(l=>`<button data-act="gstep" data-t="${esc(l.t)}">${esc(l.t)}</button>`).join(""); g.hidden=false; break; }
     case "gstep": if(!e) break; e.actions=e.actions||[]; e.actions.push({id:actId(),t:b.dataset.t,done:false,doneAt:0,createdAt:Date.now()}); touch(e); renderMain(); toast("Added to Next steps"); break;
     case "theme": filter={q:"",type:"all",ids:(b.dataset.ids||"").split(",").filter(Boolean),label:b.dataset.label}; location.hash="#entries"; break;

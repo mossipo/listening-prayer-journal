@@ -87,7 +87,8 @@ export const LESSONS = [
       "Tests you run on the word itself: Confession (does it honour Jesus Christ come in the flesh?) and Scripture (does it agree with what God has said, even when a sign comes with it?).",
       "Tests the body runs: Submission and self-control (a true word does not drive us beyond self-control), Edification (does it build up?), and Body discernment (mature believers weigh it).",
       "Tests time runs: Fruit (what is it producing?) and Lifestyle and doctrinal trajectory (where is it heading?).",
-      "The first two tests are gates. If either fails, the word is set aside. The bigger the decision, the more the body and time need to speak."
+      "The first two tests are gates. If either fails, the word is set aside. The bigger the decision, the more the body and time need to speak.",
+      "Even a true word can come mixed with our own thoughts. We know in part (1 Corinthians 13:9). Separate what came from what you think it means, test the parts, hold fast to what is good, and set the rest aside (1 Thessalonians 5:21)."
     ],
     passages: "1 John 4:1-3; Deuteronomy 13:1-5; Deuteronomy 18:21-22; Matthew 7:15-20; 1 Corinthians 14:26-33; 1 Corinthians 12:10; 1 Thessalonians 5:19-21",
     checks: [
@@ -95,6 +96,26 @@ export const LESSONS = [
       { q: "Which tests can only be run over time?", hint: "Fruit and trajectory." }
     ],
     practice: { label: "Weigh a word you've sensed", type: "weigh" }
+  },
+  {
+    title: "What we don't seek",
+    question: "Are there ways of seeking spiritual knowledge that God forbids?",
+    ideas: [
+      "God forbids seeking hidden knowledge by forbidden means: divination, omens, sorcery, mediums, spiritists and consulting the dead. These were the practices of the nations, and His people were to have none of them (Deuteronomy 18:9-14).",
+      "When people say to consult mediums, Isaiah answers: should not a people inquire of their God? To the law and to the testimony (Isaiah 8:19-20).",
+      "Saul went to a medium when the Lord had gone silent, and Scripture records it among the reasons he died (1 Samuel 28; 1 Chronicles 10:13-14).",
+      "A message can be accurate and still come from the wrong source. The slave girl in Philippi said true things about Paul, and he cast the spirit out (Acts 16:16-18; Deuteronomy 13:1-3).",
+      "We seek the Lord Himself: in His Word, in prayer, and among His people. He has promised that His sheep will hear His voice (John 10:27).",
+      "An unusual experience that comes without seeking it, like a vivid dream or a sudden impression, still goes through the same tests. Don't build a decision or a belief on it alone; bring it to mature believers."
+    ],
+    balance: "Not everything unusual is demonic, and not everything spiritual is from God. Testing guards us from both fear and naivety (1 Thessalonians 5:21).",
+    passages: "Deuteronomy 18:9-14; Leviticus 19:31; Isaiah 8:19-20; 1 Samuel 28:3-20; 1 Chronicles 10:13-14; Acts 16:16-18; 1 John 4:1",
+    checks: [
+      { q: "What does Isaiah 8:19-20 tell God's people to do instead of consulting mediums?", hint: "Inquire of their God, and test everything by His law and testimony." },
+      { q: "If a message turns out to be accurate, does that prove it came from God?", hint: "Read Acts 16:16-18 and Deuteronomy 13:1-3." },
+      { q: "Does a dream or impression that came without seeking it skip the testing?", hint: "No. It goes through the same tests, and the body weighs it." }
+    ],
+    practice: { label: "Weigh an unusual experience", type: "weigh" }
   },
   {
     title: "Responding to what God says",

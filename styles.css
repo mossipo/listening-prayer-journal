@@ -137,6 +137,12 @@ details.more > .inside{display:flex;flex-direction:column;gap:12px;padding-top:1
 .line textarea:focus{outline:none}
 .line:focus-within{box-shadow:inset 3px 0 0 var(--blue)}
 .line.g textarea{font-style:italic;color:var(--blue)}
+.line.s{background:var(--paper)}
+.line.s .role{color:var(--muted);font-size:.82rem;line-height:1.15}
+.line.s textarea{color:var(--muted)}
+.setaside{display:flex;flex-direction:column;gap:6px;margin-top:12px;padding:12px 14px;border:1px dashed var(--rule);border-radius:12px}
+.setaside .sa-row{display:flex;align-items:center;justify-content:space-between;gap:10px;color:var(--muted)}
+.quietnote{margin:12px 2px 0}
 .line .x{border:0;background:transparent;color:var(--muted);padding:12px 0;font-size:1.2rem}
 .legend{font-size:.86rem;color:var(--muted)}
 .legend b{font-family:var(--f-label)}

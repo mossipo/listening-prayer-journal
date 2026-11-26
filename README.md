@@ -17,6 +17,13 @@ It installs to a phone or laptop home screen, works without signal, and syncs th
 | `firestore.rules` | Security rules: each person can read and write only their own journal |
 | `sw.js`, `manifest.webmanifest`, `icons/` | Make it installable and available offline |
 
+## Weighing and listening (3.39.0)
+
+- **Weigh** keeps *what came, as it came* apart from *what I think it means* (1 Cor 13:9), asks *who it is for* (me, someone else, the church), and for a word for others shows a *Before you share* checklist (1 Cor 14:3, 14:29) and weighs it at least as Significant. The outcome records *how it turned out*, including *partly: what came was right, my meaning was off*, and *how they received it*.
+- **Listen** has a third line, *Set aside*, for a thought of your own (a to-do, a worry, an opinion). It is never weighed, shared, exported or counted in Keeps coming up, and can be made a step. A prayer with a question and nothing sensed gets a short note that a quiet day is not failure (John 3:8).
+- **Learn** adds *What we don't seek* (Deut 18:9-14, Isa 8:19-20, Acts 16:16-18), and *Testing what you hear* notes that a true word can come mixed with our own thoughts.
+- Tests: `FONT_DIR=native/node_modules/@fontsource python3 tools/test_listen.py [screenshots]`.
+
 ## One-time setup
 
 1. **Firebase project.** At console.firebase.google.com, add a project (Analytics off).
